@@ -58,22 +58,19 @@ fn merge_map<K: Hash + Eq>(
     r: IndexMap<K, Value>,
 ) -> IndexMap<K, Value> {
     for (k, rv) in r {
-        let dv = d.swap_remove(&k).expect("default must contain key");
-
-        match l.swap_remove(&k) {
-            Some(lv) => {
-                let v = match (dv == lv, dv == rv) {
-                    (true, false) => rv,
-                    (true, true) => dv,
-                    (false, true) => lv,
-                    (false, false) => merge(dv, lv, rv),
-                };
-                l.insert(k, v);
-            }
-            None => {
-                l.insert(k, rv);
-            }
+        let v = match (d.swap_remove(&k), l.swap_remove(&k)) {
+            (Some(dv), Some(lv)) => match (dv == lv, dv == rv) {
+                (true, false) => rv,
+                (true, true) => dv,
+                (false, true) => lv,
+                (false, false) => merge(dv, lv, rv),
+            },
+            // Keys of a map field usually have no default entry. With no
+            // default to compare against, the later value wins.
+            (None, Some(lv)) => merge_with_default(lv, rv),
+            (_, None) => rv,
         };
+        l.insert(k, v);
     }
     l
 }
