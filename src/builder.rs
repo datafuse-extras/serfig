@@ -364,4 +364,39 @@ mod tests {
 
         Ok(())
     }
+
+    #[derive(Debug, Serialize, Default, Deserialize, PartialEq)]
+    #[serde(default)]
+    struct TestConfigMap {
+        test_map: std::collections::BTreeMap<String, String>,
+    }
+
+    #[test]
+    fn test_layered_build_map() -> Result<()> {
+        let _ = env_logger::try_init();
+
+        temp_env::with_vars(
+            vec![("test_map_b", Some("b_env")), ("test_map_c", Some("c_env"))],
+            || {
+                let cfg = Builder::default()
+                    .collect(from_str(
+                        Toml,
+                        r#"test_map = { a = "a_file", b = "b_file" }"#,
+                    ))
+                    .collect(from_env())
+                    .collect(from_self(TestConfigMap::default()));
+                let t: TestConfigMap = cfg.build().expect("must success");
+
+                assert_eq!(
+                    t.test_map,
+                    [("a", "a_file"), ("b", "b_env"), ("c", "c_env")]
+                        .into_iter()
+                        .map(|(k, v)| (k.to_string(), v.to_string()))
+                        .collect()
+                )
+            },
+        );
+
+        Ok(())
+    }
 }
